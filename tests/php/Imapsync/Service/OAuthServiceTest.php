@@ -57,6 +57,23 @@ class OAuthServiceTest extends TestCase
         $this->assertSame('', $this->service('')->redirectUri());
     }
 
+    public function testRedirectUriRetainsOnlyNonStandardUiPorts(): void
+    {
+        $previousPort = $_SERVER['SERVER_PORT'] ?? null;
+        try {
+            $_SERVER['SERVER_PORT'] = '443';
+            $this->assertSame('https://mail.example.org/syncjob-oauth', $this->service()->redirectUri());
+            $_SERVER['SERVER_PORT'] = '8443';
+            $this->assertSame('https://mail.example.org:8443/syncjob-oauth', $this->service()->redirectUri());
+        } finally {
+            if ($previousPort === null) {
+                unset($_SERVER['SERVER_PORT']);
+            } else {
+                $_SERVER['SERVER_PORT'] = $previousPort;
+            }
+        }
+    }
+
     public function testEndpointsOfAdminSourcesAreNotAddressRestricted(): void
     {
         $this->sources->method('isSuperAdmin')->willReturnMap([['admin', true], ['da', false]]);

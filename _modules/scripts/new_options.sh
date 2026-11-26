@@ -61,6 +61,10 @@ adapt_new_options() {
   "ACME_DNS_PROVIDER"
   "ACME_ACCOUNT_EMAIL"
   "NGINX_MAX_BODY_SIZE"
+  "UI_HTTPS_PORT"
+  "UI_HTTPS_BIND"
+  "UI_ALLOW_FROM"
+  "UI_AUTH_BASIC"
   )
 
   sed -i --follow-symlinks '$a\' mailcow.conf
@@ -314,6 +318,24 @@ adapt_new_options() {
             echo '# Maximum request size for SOGo webmail, CalDAV/CardDAV and ActiveSync, e.g. 128m or 1g - 0 means unlimited' >> mailcow.conf
             echo '# Keep it above the message size limit of Postfix (100 MB by default). The mailcow UI and API stay limited to 64m.' >> mailcow.conf
             echo 'NGINX_MAX_BODY_SIZE=128m' >> mailcow.conf
+            ;;
+        UI_HTTPS_PORT)
+            echo '# Optional dedicated HTTPS listener for the Mailcow UI; empty preserves the public UI' >> mailcow.conf
+            echo '# Merge helper-scripts/docker-compose.override.yml.d/PRIVATE_UI/docker-compose.override.yml into docker-compose.override.yml when setting this port' >> mailcow.conf
+            echo 'UI_HTTPS_PORT=' >> mailcow.conf
+            ;;
+        UI_HTTPS_BIND)
+            echo '# Host interface for the optional private UI listener, for example 127.0.0.1 or a VPN address' >> mailcow.conf
+            echo 'UI_HTTPS_BIND=127.0.0.1' >> mailcow.conf
+            ;;
+        UI_ALLOW_FROM)
+            echo '# Optional comma- or space-separated client CIDRs for the private UI listener' >> mailcow.conf
+            echo 'UI_ALLOW_FROM=' >> mailcow.conf
+            ;;
+        UI_AUTH_BASIC)
+            echo '# Optional HTTP Basic authentication for the Mailcow UI - y/n' >> mailcow.conf
+            echo '# Create data/conf/nginx/ui.htpasswd with htpasswd before enabling' >> mailcow.conf
+            echo 'UI_AUTH_BASIC=n' >> mailcow.conf
             ;;
         *)
             echo "${option}=" >> mailcow.conf

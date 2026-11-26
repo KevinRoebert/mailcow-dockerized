@@ -1,3 +1,25 @@
+{% macro public_ui_policy() %}
+{% if UI_PRIVATE_ENABLED %}
+    # UI is only available on the dedicated private listener.
+    deny all;
+    auth_basic off;
+{% elif UI_AUTH_BASIC %}
+    auth_basic "Mailcow UI";
+    auth_basic_user_file /etc/nginx/conf.d/ui.htpasswd;
+{% endif %}
+{% endmacro %}
+{% macro private_ui_policy() %}
+{% for network in UI_ALLOW_FROM %}
+    allow {{ network }};
+{% endfor %}
+{% if UI_ALLOW_FROM %}
+    deny all;
+{% endif %}
+{% if UI_AUTH_BASIC %}
+    auth_basic "Mailcow UI";
+    auth_basic_user_file /etc/nginx/conf.d/ui.htpasswd;
+{% endif %}
+{% endmacro %}
 user  nginx;
 worker_processes  auto;
 
@@ -54,6 +76,25 @@ http {
         default $remote_addr;
     }
 
+    # Private listeners use direct clients even when public listeners use PROXY protocol.
+    map $proxy_protocol_addr $mailcow_forwarded_for {
+        ""      $proxy_add_x_forwarded_for;
+        default $proxy_protocol_addr;
+    }
+    map $proxy_protocol_addr $mailcow_real_ip {
+        ""      $remote_addr;
+        default $proxy_protocol_addr;
+    }
+
+    # Do not mistreat the optional UI Basic credentials as SOGo web credentials.
+    map $request_uri $sogo_web_authorization {
+{% if UI_AUTH_BASIC %}
+        ~*^/SOGo/dav(?:[/?]|$) $http_authorization;
+        ~*^/SOGo(?:[/.?]|$) "";
+{% endif %}
+        default $http_authorization;
+    }
+
     {% if HTTP_REDIRECT %}
     # HTTP to HTTPS redirect
     server {
@@ -107,8 +148,28 @@ http {
 
         server_name {{ MAILCOW_HOSTNAME }} autodiscover.* autoconfig.* mta-sts.*;
 
+        {{ public_ui_policy() }}
         include /etc/nginx/includes/sites-default.conf;
     }
+
+{% if UI_PRIVATE_ENABLED %}
+    # Private UI listener: same hostnames and certificate, independent host binding.
+    server {
+        listen {{ UI_HTTPS_PORT }} ssl;
+{% if ENABLE_IPV6 %}
+        listen [::]:{{ UI_HTTPS_PORT }} ssl;
+{% endif %}
+        http2 on;
+
+        ssl_certificate /etc/ssl/mail/cert.pem;
+        ssl_certificate_key /etc/ssl/mail/key.pem;
+
+        server_name {{ MAILCOW_HOSTNAME }} autodiscover.* autoconfig.* mta-sts.*;
+
+        {{ private_ui_policy() }}
+        include /etc/nginx/includes/sites-default.conf;
+    }
+{% endif %}
 
     # Additional Server Names
     {% for SERVER_NAME in ADDITIONAL_SERVER_NAMES %}
@@ -134,8 +195,27 @@ http {
 
         server_name {{ SERVER_NAME }};
 
+        {{ public_ui_policy() }}
         include /etc/nginx/includes/sites-default.conf;
     }
+
+{% if UI_PRIVATE_ENABLED %}
+    server {
+        listen {{ UI_HTTPS_PORT }} ssl;
+{% if ENABLE_IPV6 %}
+        listen [::]:{{ UI_HTTPS_PORT }} ssl;
+{% endif %}
+        http2 on;
+
+        ssl_certificate /etc/ssl/mail/cert.pem;
+        ssl_certificate_key /etc/ssl/mail/key.pem;
+
+        server_name {{ SERVER_NAME }};
+
+        {{ private_ui_policy() }}
+        include /etc/nginx/includes/sites-default.conf;
+    }
+{% endif %}
     {% endfor %}
 
     # rspamd dynmaps:
@@ -228,7 +308,26 @@ http {
 
         server_name {{ cert.domains }};
 
+        {{ public_ui_policy() }}
         include /etc/nginx/includes/sites-default.conf;
     }
+
+{% if UI_PRIVATE_ENABLED %}
+    server {
+        listen {{ UI_HTTPS_PORT }} ssl;
+{% if ENABLE_IPV6 %}
+        listen [::]:{{ UI_HTTPS_PORT }} ssl;
+{% endif %}
+        http2 on;
+
+        ssl_certificate {{ cert.cert_path }}cert.pem;
+        ssl_certificate_key {{ cert.cert_path }}key.pem;
+
+        server_name {{ cert.domains }};
+
+        {{ private_ui_policy() }}
+        include /etc/nginx/includes/sites-default.conf;
+    }
+{% endif %}
     {% endfor %}
 }

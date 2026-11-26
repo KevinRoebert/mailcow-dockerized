@@ -2392,6 +2392,11 @@ function getBaseURL($protocol = null) {
     $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
   }
   $base_url = $protocol . '://' . $host;
+  $port = (int)($_SERVER['SERVER_PORT'] ?? 0);
+  $default_port = $protocol === 'https' ? 443 : 80;
+  if ($port > 0 && $port <= 65535 && $port !== $default_port) {
+    $base_url .= ':' . $port;
+  }
 
   return $base_url;
 }

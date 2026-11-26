@@ -29,6 +29,7 @@ data/conf/nginx/*.active
 data/conf/nginx/*.bak
 data/conf/nginx/*.conf
 data/conf/nginx/*.custom
+data/conf/nginx/ui.htpasswd
 data/conf/phpfpm/sogo-sso/sogo-sso.pass
 data/conf/portainer/
 data/conf/postfix/allow_mailcow_local.regexp
@@ -71,6 +72,7 @@ data/web/inc/app_info.inc.php
 data/web/nextcloud*/
 data/web/rc*/
 docker-compose.override.yml
+!helper-scripts/docker-compose.override.yml.d/PRIVATE_UI/docker-compose.override.yml
 mailcow.conf
 mailcow.conf_backup
 rebuild-images.sh

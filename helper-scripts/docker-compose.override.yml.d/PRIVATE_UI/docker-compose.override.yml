@@ -1,0 +1,10 @@
+##
+## Publishes the optional dedicated Mailcow UI HTTPS listener.
+## Enable it by setting UI_HTTPS_PORT in mailcow.conf.
+##
+
+services:
+
+    nginx-mailcow:
+      ports:
+        - "${UI_HTTPS_BIND:-127.0.0.1}:${UI_HTTPS_PORT:-8443}:${UI_HTTPS_PORT:-8443}"

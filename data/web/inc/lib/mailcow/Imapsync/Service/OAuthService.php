@@ -41,11 +41,14 @@ class OAuthService
 
     /**
      * Redirect URI to register at the provider. Only MAILCOW_HOSTNAME is supported: the popup callback
-     * needs the session cookie and opener origin of the UI, so the UI must be used on that host.
+     * needs the session cookie and opener origin of the UI, so the UI must be used on that host. A
+     * non-standard request port is retained to keep the callback on the current UI origin.
      */
     public function redirectUri(): string
     {
-        return ($this->hostname === '') ? '' : 'https://' . $this->hostname . '/syncjob-oauth';
+        $port = (int)($_SERVER['SERVER_PORT'] ?? 443);
+        $portSuffix = ($port > 0 && $port <= 65535 && $port !== 443) ? ':' . $port : '';
+        return ($this->hostname === '') ? '' : 'https://' . $this->hostname . $portSuffix . '/syncjob-oauth';
     }
 
     /**

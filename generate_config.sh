@@ -212,6 +212,22 @@ HTTP_BIND=
 HTTPS_PORT=443
 HTTPS_BIND=
 
+# Optional Mailcow UI isolation. Defaults preserve the existing public UI.
+# Set UI_HTTPS_PORT (for example 8443) to remove the UI from the public listeners
+# and expose it on a dedicated HTTPS listener. Publish this port by merging
+# helper-scripts/docker-compose.override.yml.d/PRIVATE_UI/docker-compose.override.yml
+# into docker-compose.override.yml. The UI keeps MAILCOW_HOSTNAME and its certificate.
+# Bind the host port to localhost, a VPN address or another specific interface.
+UI_HTTPS_PORT=
+UI_HTTPS_BIND=127.0.0.1
+# Optional comma- or space-separated client CIDRs for the private UI listener.
+# Public mail/discovery endpoints remain public. Example: 10.8.0.0/24, fd00::/8
+UI_ALLOW_FROM=
+# Optional additional HTTP Basic authentication for the Mailcow UI - y/n.
+# Create data/conf/nginx/ui.htpasswd with htpasswd before enabling this option.
+# This does not protect SOGo, DAV, ActiveSync or other public service endpoints.
+UI_AUTH_BASIC=n
+
 # Redirect HTTP connections to HTTPS - y/n
 HTTP_REDIRECT=y
 

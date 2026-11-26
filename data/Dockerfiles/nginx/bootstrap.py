@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import re
 import subprocess
@@ -51,6 +52,36 @@ def prepare_template_vars():
     print(f"Invalid NGINX_MAX_BODY_SIZE '{max_body_size}', using 128m")
     max_body_size = "128m"
 
+  ui_https_port = os.getenv("UI_HTTPS_PORT", "").strip()
+  if ui_https_port:
+    reserved_ports = {8081, 9081, 9082, 65510}
+    for variable, default in (("HTTP_PORT", "80"), ("HTTPS_PORT", "443")):
+      try:
+        reserved_ports.add(int(os.getenv(variable, default)))
+      except ValueError:
+        pass
+    try:
+      port = int(ui_https_port)
+      if not 1 <= port <= 65535 or port in reserved_ports:
+        raise ValueError
+    except ValueError:
+      raise ValueError(f"Invalid or reserved UI_HTTPS_PORT '{ui_https_port}'")
+
+  ui_allow_from = []
+  for network in re.split(r'[\s,]+', os.getenv("UI_ALLOW_FROM", "").strip()):
+    if not network:
+      continue
+    try:
+      ui_allow_from.append(str(ipaddress.ip_network(network)))
+    except ValueError:
+      raise ValueError(f"Invalid UI_ALLOW_FROM network '{network}'")
+
+  ui_auth_basic = os.getenv("UI_AUTH_BASIC", "n").lower() in ("y", "yes")
+  if ui_auth_basic:
+    htpasswd_path = "/etc/nginx/conf.d/ui.htpasswd"
+    if not os.path.isfile(htpasswd_path) or os.path.getsize(htpasswd_path) == 0:
+      raise ValueError(f"UI_AUTH_BASIC requires a non-empty {htpasswd_path}")
+
   template_vars = {
     'IPV4_NETWORK': ipv4_network,
     'TRUSTED_PROXIES': [item.strip() for item in trusted_proxies.split(",") if item.strip()],
@@ -67,6 +98,11 @@ def prepare_template_vars():
     'ENABLE_IPV6': os.getenv("ENABLE_IPV6", "true").lower() != "false",
     'HTTP_REDIRECT': os.getenv("HTTP_REDIRECT", "n").lower() in ("y", "yes"),
     'NGINX_MAX_BODY_SIZE': max_body_size,
+    'UI_HTTPS_PORT': ui_https_port,
+    'UI_PRIVATE_ENABLED': bool(ui_https_port),
+    'UI_ALLOW_FROM': ui_allow_from,
+    'UI_AUTH_BASIC': ui_auth_basic,
+    'UI_HARDENING': bool(ui_https_port) or ui_auth_basic,
   }
 
   ssl_dir = '/etc/ssl/mail/'
@@ -101,6 +137,8 @@ def main():
   sites_default_conf(env, template_vars)
   nginx_conf(env, template_vars)
   includes_conf(env, template_vars)
+
+  subprocess.run(["nginx", "-t"], check=True)
 
 
 if __name__ == "__main__":
